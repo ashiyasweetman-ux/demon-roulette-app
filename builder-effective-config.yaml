@@ -1,0 +1,32 @@
+directories:
+  output: dist
+  buildResources: build
+appId: com.you.demonroulette
+productName: 恶魔轮盘
+files:
+  - filter:
+      - index.html
+      - main.js
+      - manifest.webmanifest
+      - sw.js
+      - icon.png
+      - icon.ico
+      - icon-*.png
+mac:
+  target:
+    - dmg
+    - zip
+  icon: icon.png
+  category: public.app-category.games
+win:
+  target:
+    - nsis
+    - portable
+  icon: icon.ico
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: icon.png
+  category: Game
+electronVersion: 31.7.7

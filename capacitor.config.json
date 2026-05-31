@@ -1,0 +1,12 @@
+{
+  "appId": "com.you.demonroulette",
+  "appName": "恶魔轮盘",
+  "webDir": "www",
+  "backgroundColor": "#0d0d0fff",
+  "ios": {
+    "contentInset": "always"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

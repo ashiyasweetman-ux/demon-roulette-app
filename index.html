@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>AI DEMON ROULETTE · 强化学习</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0d0d0f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="恶魔轮盘">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <link rel="icon" href="icon-180.png">
+<style>
+        :root {
+            --bg-color: #ffffff;
+            --panel-bg: #ffffff;
+            --border-color: #18181b;
+            --text-color: #18181b;
+            --danger-red: #dc2626;
+            --ai-blue: #2563eb;
+            --overlay-bg: rgba(0, 0, 0, 0.4);
+            --gemini-cyan: #22d3ee;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .battlefield {
+            position: relative;
+            width: 960px;
+            height: 660px;
+            background-color: var(--panel-bg);
+            background-image: linear-gradient(#e4e4e7 1px, transparent 1px), linear-gradient(90deg, #e4e4e7 1px, transparent 1px);
+            background-size: 20px 20px;
+            border: 4px solid var(--border-color);
+            border-radius: 4px;
+        }
+
+        .board-shake { animation: boardShakeAnim 0.4s ease-in-out; }
+        @keyframes boardShakeAnim {
+            0%, 100% { transform: translate(0, 0); }
+            20% { transform: translate(-6px, 4px); }
+            40% { transform: translate(6px, -4px); }
+            60% { transform: translate(-4px, -2px); }
+            80% { transform: translate(4px, 2px); }
+        }
+
+        .ai-card {
+            position: absolute;
+            width: 200px;
+            background-color: var(--panel-bg);
+            border: 3px solid var(--border-color);
+            padding: 12px;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+            box-shadow: 4px 4px 0px #d4d4d8;
+            z-index: 10;
+        }
+
+        .ai-card.active { border-color: var(--ai-blue); box-shadow: 4px 4px 0px rgba(37, 99, 235, 0.3); }
+        .ai-card.cuffed { background: #f4f4f5; border-style: dashed; animation: lockChain 0.4s ease; }
+        .ai-card.cuffed::after { content: '⛓️ CUFFED'; position: absolute; top: 10px; right: 10px; color: #71717a; font-size: 10px; font-weight: bold; }
+        .ai-card.dead { opacity: 0.2; filter: grayscale(100%); pointer-events: none; box-shadow: none; }
+
+        @keyframes lockChain {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); border-color: #71717a; }
+            100% { transform: scale(1); }
+        }
+
+        .bottom-left { bottom: 20px; left: 20px; }
+        .top-right { top: 20px; right: 20px; }
+        .top-left { top: 20px; left: 20px; }
+        .bottom-right { bottom: 20px; right: 20px; }
+        .top-center { top: 20px; left: 50%; transform: translateX(-50%); }
+        .top-center.active { border-color: var(--ai-blue); box-shadow: 0px 4px 0px rgba(37, 99, 235, 0.3); }
+
+        .ai-header { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; border-bottom: 2px solid var(--border-color); padding-bottom: 4px;}
+        .ai-avatar { width: 26px; height: 26px; border: 2px solid var(--border-color); display: flex; justify-content: center; align-items: center; font-size: 16px; background: #fafafa; }
+        .ai-name { font-weight: bold; font-size: 13px; color: var(--text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        
+        .hp-hearts { color: var(--danger-red); font-size: 16px; letter-spacing: 1px; margin-bottom: 4px; }
+        .lives-counter { font-size: 11px; font-weight: bold; color: #52525b; margin-bottom: 6px; }
+        .items-tray { display: flex; flex-wrap: wrap; gap: 4px; min-height: 25px; }
+        
+        .mini-item {
+            background: #fff;
+            border: 2px solid var(--border-color);
+            padding: 1px 4px;
+            font-size: 10px;
+            font-weight: bold;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+        .mini-item:hover { background: #e4e4e7; }
+
+        .center-monitor {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 360px;
+            background: var(--panel-bg);
+            border: 3px solid var(--border-color);
+            padding: 15px;
+            box-shadow: 6px 6px 0px #d4d4d8;
+            z-index: 5;
+        }
+
+        .bullet-counter {
+            display: flex;
+            justify-content: space-around;
+            text-align: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .counter-num { font-size: 28px; font-weight: bold; }
+        .red-txt { color: var(--danger-red); }
+        .blue-txt { color: var(--ai-blue); }
+
+        .log-display {
+            height: 100px;
+            overflow-y: auto;
+            font-size: 12px;
+            color: #4b5563;
+            line-height: 1.6;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+
+        .shotgun-container {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            width: 140px;
+            height: 50px;
+            margin-top: -25px;
+            margin-left: -70px;
+            z-index: 100;
+            pointer-events: none;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+            transform-origin: center center;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pixel-shotgun {
+            position: relative;
+            width: 110px;
+            height: 24px;
+            background: 
+                linear-gradient(to right, transparent 0px, transparent 15px, #7c2d12 15px, #7c2d12 35px, #4b5563 35px, #4b5563 105px, transparent 105px),
+                linear-gradient(to right, #7c2d12 5px, #b45309 5px, #b45309 25px, #1e293b 25px, #334155 45px, #1f2937 45px, #1f2937 100px, transparent 100px);
+            background-size: 100% 12px, 100% 12px;
+            background-repeat: no-repeat;
+            background-position: top, bottom;
+            image-rendering: pixelated;
+        }
+
+        .pixel-shotgun.sawed-off {
+            width: 75px;
+            background: 
+                linear-gradient(to right, transparent 0px, transparent 15px, #7c2d12 15px, #7c2d12 35px, #4b5563 35px, #4b5563 70px),
+                linear-gradient(to right, #7c2d12 5px, #b45309 5px, #b45309 25px, #1e293b 25px, #334155 45px, #1f2937 45px, #1f2937 70px);
+            background-size: 100% 12px, 100% 12px;
+            box-shadow: none;
+        }
+
+        .pixel-shotgun::before {
+            content: '';
+            position: absolute;
+            left: 20px; bottom: -8px;
+            width: 15px; height: 10px;
+            background: #1e293b;
+            border-radius: 0 0 4px 4px;
+            border-left: 3px solid #7c2d12;
+        }
+
+        .pixel-shotgun::after {
+            content: '';
+            position: absolute;
+            left: 45px; top: 4px;
+            width: 12px; height: 4px;
+            background: linear-gradient(to right, #ef4444 6px, #3b82f6 6px);
+            border: 1px solid #111827;
+        }
+
+        .muzzle-flash {
+            position: absolute;
+            right: -45px;
+            top: -16px;
+            width: 55px;
+            height: 55px;
+            background: radial-gradient(circle, #fef08a 20%, #facc15 40%, #f97316 70%, transparent 80%);
+            display: none;
+            clip-path: polygon(0 30%, 40% 10%, 100% 0, 70% 40%, 100% 50%, 70% 60%, 100% 100%, 40% 80%, 0 70%);
+            z-index: 101;
+        }
+
+        .gun-kick { animation: gunKickAnim 0.35s ease-out; }
+        @keyframes gunKickAnim {
+            0% { transform: scale(1) translateX(0); }
+            15% { transform: scale(1.08) translateX(-30px) rotate(-10deg); }
+            100% { transform: scale(1) translateX(0) rotate(0deg); }
+        }
+
+        .fx-element {
+            position: absolute;
+            z-index: 150;
+            pointer-events: none;
+            display: none;
+            image-rendering: pixelated;
+        }
+
+        .fx-knife {
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, transparent 40%, #94a3b8 40%, #cbd5e1 70%, #7c2d12 70%);
+            clip-path: polygon(20% 100%, 40% 60%, 100% 0, 90% 40%, 40% 70%, 0 100%);
+            border-left: 4px solid #b45309;
+        }
+
+        .sawing-anim {
+            display: block;
+            animation: knifeCutAnim 1s ease-in-out forwards;
+        }
+        @keyframes knifeCutAnim {
+            0% { left: 50%; top: 30%; transform: rotate(0deg) translate(80px, -40px); opacity: 0; }
+            20% { opacity: 1; transform: rotate(-45deg) translate(50px, -20px); }
+            40% { transform: rotate(-30deg) translate(50px, -15px); }
+            60% { transform: rotate(-50deg) translate(50px, -25px); }
+            80% { transform: rotate(-35deg) translate(50px, -15px); }
+            100% { left: 50%; top: 50%; transform: rotate(0deg) translate(20px, -10px); opacity: 0; }
+        }
+
+        .fx-handcuffs {
+            width: 60px;
+            height: 30px;
+            border: 5px solid #94a3b8;
+            border-radius: 15px;
+            background: transparent;
+            box-shadow: inset 0 0 0 4px #475569;
+            position: absolute;
+        }
+        .fx-handcuffs::after {
+            content: '';
+            position: absolute;
+            right: -25px; top: -5px;
+            width: 20px; height: 20px;
+            border: 5px solid #94a3b8;
+            border-radius: 50%;
+        }
+
+        .cuffing-anim {
+            display: block;
+            animation: cuffSnap 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes cuffSnap {
+            0% { transform: scale(3); opacity: 0; }
+            70% { transform: scale(0.9); opacity: 1; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+
+        .fx-beer {
+            width: 14px; height: 32px;
+            background: linear-gradient(to top, #b45309 70%, #ffffff 70%);
+            border: 2px solid var(--border-color);
+            border-radius: 2px;
+        }
+        .pouring-anim {
+            display: block;
+            animation: beerPourAnim 1s ease forwards;
+        }
+        @keyframes beerPourAnim {
+            0% { left: 50%; top: 50%; transform: translate(-100px, -60px) rotate(0deg); opacity: 0; }
+            30% { opacity: 1; transform: translate(-40px, -40px) rotate(-80deg); }
+            70% { transform: translate(-40px, -35px) rotate(-90deg); }
+            100% { opacity: 0; transform: translate(-20px, -40px) rotate(-40deg); }
+        }
+
+        .fx-smoke {
+            width: 25px; height: 6px;
+            background: linear-gradient(to right, #71717a 20%, #ffffff 20%);
+            border-right: 2px solid #ef4444;
+        }
+        .smoking-anim {
+            display: block;
+            animation: smokeCloudAnim 1.2s ease forwards;
+        }
+        @keyframes smokeCloudAnim {
+            0% { transform: translateY(20px) scale(0.5); opacity: 0; }
+            30% { transform: translateY(-10px) scale(1.1); opacity: 1; filter: drop-shadow(0 0 4px #ccc); }
+            100% { transform: translateY(-30px) scale(1.5); opacity: 0; }
+        }
+
+        .fx-revive {
+            position: absolute;
+            width: 240px;
+            height: 160px;
+            border: 4px solid #fff;
+            background: repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(34, 211, 238, 0.2) 10px, rgba(34, 211, 238, 0.2) 20px);
+            box-shadow: 0 0 20px #38bdf8, inset 0 0 20px #22d3ee;
+            display: none;
+            z-index: 99;
+            pointer-events: none;
+        }
+        .fx-revive::before, .fx-revive::after {
+            content: '⚡';
+            position: absolute;
+            font-size: 38px;
+            color: #fff;
+            text-shadow: 0 0 12px #06b6d4, 0 0 20px #3b82f6;
+            animation: lightningBlink 0.15s infinite alternate;
+        }
+        .fx-revive::before { top: -10px; left: 20px; }
+        .fx-revive::after { bottom: -10px; right: 20px; }
+
+        .revive-active {
+            display: block;
+            animation: reviveFlashAnim 0.7s ease-in-out forwards;
+        }
+        @keyframes lightningBlink {
+            0% { opacity: 0.2; transform: scale(0.9) skewX(-10deg); }
+            100% { opacity: 1; transform: scale(1.2) skewX(10deg); }
+        }
+        @keyframes reviveFlashAnim {
+            0% { opacity: 0; transform: scale(0.6); filter: brightness(3); }
+            20% { opacity: 1; transform: scale(1.1); filter: brightness(1.5); }
+            80% { opacity: 1; transform: scale(1); filter: brightness(1.2); }
+            100% { opacity: 0; transform: scale(1.3); filter: brightness(1); }
+        }
+
+        .action-bar { display: flex; gap: 10px; }
+        .btn {
+            flex: 1;
+            background: #fff;
+            border: 2px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 2px 2px 0px var(--border-color);
+        }
+        .btn:hover { background: #e4e4e7; }
+        .btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0px var(--border-color); }
+        .btn:disabled { opacity: 0.2; cursor: not-allowed; box-shadow: none; }
+
+        .thought-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--overlay-bg);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+        }
+        .thought-box {
+            width: 420px;
+            background: #18181b;
+            border: 3px solid #ffffff;
+            padding: 20px;
+            color: #ffffff;
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.5);
+        }
+        .thought-header { color: #fbbf24; font-weight: bold; font-size: 14px; margin-bottom: 12px; text-transform: uppercase; border-bottom: 1px solid #3f3f46; padding-bottom: 6px; }
+        .thought-body { font-size: 13px; line-height: 1.6; color: #e4e4e7; margin-bottom: 15px; min-height: 60px; }
+        .thought-close-btn { background: var(--ai-blue); color: #fff; border: 1px solid #fff; padding: 6px 16px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    
+/* ===== TRAINING SCREEN & BRAIN HUD (added) ===== */
+.train-screen {
+    position: fixed; inset: 0;
+    background: #0d0d0f;
+    color: #e8e6df;
+    z-index: 9999;
+    display: flex; flex-direction: column;
+    padding: 24px; box-sizing: border-box;
+    font-family: 'Courier New', monospace;
+    overflow: hidden;
+}
+.train-screen h1 {
+    font-family: Georgia, serif; font-weight: 400;
+    font-size: 30px; margin: 0 0 2px 0; letter-spacing: .01em;
+}
+.train-screen h1 em { font-style: italic; color: #ff3b30; }
+.train-screen .tagline { color: #6b6b75; font-size: 12px; margin-bottom: 16px; border-bottom: 1px solid #2a2a32; padding-bottom: 12px;}
+.train-grid { display: grid; grid-template-columns: 280px 1fr 360px; gap: 16px; flex: 1; min-height: 0; }
+.train-col { background: #15151a; border: 1px solid #2a2a32; padding: 14px; overflow-y: auto; }
+.train-col h2 { font-size: 11px; letter-spacing: .18em; color: #ffb800; margin: 0 0 12px 0; text-transform: uppercase; }
+.train-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed #2a2a32; font-size: 12px; }
+.train-row span:last-child { color: #ffb800; font-weight: bold; }
+.big-num { font-size: 32px; font-weight: bold; color: #26d07c; line-height: 1; }
+.train-ctrl { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+.tbtn {
+    background: transparent; border: 1px solid #e8e6df; color: #e8e6df;
+    padding: 9px 14px; font-family: inherit; font-size: 11px; letter-spacing: .1em;
+    text-transform: uppercase; cursor: pointer; transition: all .15s; font-weight: bold;
+}
+.tbtn:hover:not(:disabled) { background: #e8e6df; color: #0d0d0f; }
+.tbtn:disabled { opacity: .3; cursor: not-allowed; }
+.tbtn.green { border-color: #26d07c; color: #26d07c; }
+.tbtn.green:hover:not(:disabled) { background: #26d07c; color: #0d0d0f; }
+.tbtn.red { border-color: #ff3b30; color: #ff3b30; }
+.tbtn.red:hover:not(:disabled) { background: #ff3b30; color: #0d0d0f; }
+.tbtn.big { font-size: 14px; padding: 14px; width: 100%; }
+#trainChart { width: 100%; height: 260px; background: #000; border: 1px solid #2a2a32; display: block; }
+.chart-legend { display: flex; gap: 18px; font-size: 10px; color: #6b6b75; margin-top: 6px; }
+.chart-legend .k::before { content: ""; display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; }
+.chart-legend .k.amber::before { background: #ffb800; }
+.chart-legend .k.green::before { background: #26d07c; }
+.chart-legend .k.cyan::before { background: #5ac8fa; }
+#decisionFeed { font-size: 11px; line-height: 1.7; color: #a3a3a3; }
+#decisionFeed .ep { color: #5ac8fa; }
+#decisionFeed .up { color: #26d07c; }
+#decisionFeed .down { color: #ff6b6b; }
+.qstate { background: #000; border: 1px solid #2a2a32; padding: 7px; margin-bottom: 7px; font-size: 10px; }
+.qstate .hd { color: #6b6b75; margin-bottom: 4px; word-break: break-all; }
+.qbar-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.qbar-label { width: 78px; color: #c9c7c0; font-size: 10px; flex-shrink: 0; }
+.qbar-track { flex: 1; height: 12px; background: #1a1a20; position: relative; }
+.qbar-fill { position: absolute; top: 0; bottom: 0; }
+.qbar-fill.pos { background: #26d07c; left: 50%; }
+.qbar-fill.neg { background: #ff3b30; right: 50%; }
+.qbar-val { width: 46px; text-align: right; font-size: 10px; }
+.train-foot { margin-top: 14px; display: flex; gap: 10px; align-items: center; }
+.train-foot .hint { font-size: 11px; color: #6b6b75; }
+.phase-tabs { display: flex; gap: 0; margin-bottom: 12px; }
+.phase-tab { flex: 1; text-align: center; padding: 8px; border: 1px solid #2a2a32; font-size: 10px; letter-spacing: .12em; color: #6b6b75; cursor: pointer; }
+.phase-tab.active { background: #ffb800; color: #0d0d0f; font-weight: bold; }
+.speed-pills { display: flex; gap: 6px; }
+.speed-pill { border: 1px solid #2a2a32; padding: 5px 9px; font-size: 10px; cursor: pointer; color: #6b6b75; }
+.speed-pill.active { border-color: #ffb800; color: #ffb800; }
+
+/* small brain badge inside the game */
+.brain-badge {
+    position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+    background: #18181b; color: #fff; border: 2px solid #26d07c;
+    padding: 5px 12px; font-size: 11px; z-index: 40; box-shadow: 3px 3px 0 #71717a;
+    white-space: nowrap;
+}
+.brain-badge b { color: #26d07c; }
+.reopen-train {
+    position: absolute; top: 72px; right: 20px;
+    background: #16a34a; color: #fff; border: 2px solid #18181b;
+    padding: 6px 10px; font-size: 10px; font-weight: bold; cursor: pointer;
+    z-index: 40; box-shadow: 2px 2px 0 #18181b; font-family: 'Courier New', monospace;
+}
+.reopen-train:hover { background: #15803d; }
+
+    </style>
+</head>
+<body>
+
+<div class="battlefield" id="board">
+    <div class="brain-badge" id="brain-badge">🧠 大脑未训练</div>
+    <button class="reopen-train" id="reopen-train">📊 训练面板</button>
+    <div class="fx-element fx-knife" id="fx-knife-node"></div>
+    <div class="fx-element fx-handcuffs" id="fx-cuff-node"></div>
+    <div class="fx-element fx-beer" id="fx-beer-node"></div>
+    <div class="fx-element fx-smoke" id="fx-smoke-node"></div>
+
+    <div class="fx-revive" id="fx-revive-node"></div>
+
+    <div class="shotgun-container" id="shotgun-handler">
+        <div class="pixel-shotgun" id="shotgun-skin">
+            <div class="muzzle-flash" id="flash-node"></div>
+        </div>
+    </div>
+
+    <div class="ai-card bottom-left active" id="card-P1">
+        <div class="ai-header">
+            <div class="ai-avatar">🟣</div>
+            <div class="ai-name">千问(你)</div>
+        </div>
+        <div class="hp-hearts" id="hp-P1">❤️❤️❤️</div>
+        <div class="lives-counter" id="lives-P1">剩余命数: 3</div>
+        <div class="items-tray" id="tray-P1"></div>
+    </div>
+
+    <div class="ai-card top-right" id="card-P5">
+        <div class="ai-header">
+            <div class="ai-avatar">🔶</div>
+            <div class="ai-name">Google Gemini</div>
+        </div>
+        <div class="hp-hearts" id="hp-P5">❤️❤️❤️</div>
+        <div class="lives-counter" id="lives-P5">剩余命数: 3</div>
+        <div class="items-tray" id="tray-P5"></div>
+    </div>
+
+    <div class="ai-card top-left" id="card-P3">
+        <div class="ai-header">
+            <div class="ai-avatar">👩</div>
+            <div class="ai-name">豆包</div>
+        </div>
+        <div class="hp-hearts" id="hp-P3">❤️❤️❤️</div>
+        <div class="lives-counter" id="lives-P3">剩余命数: 3</div>
+        <div class="items-tray" id="tray-P3"></div>
+    </div>
+
+    <div class="ai-card bottom-right" id="card-P4">
+        <div class="ai-header">
+            <div class="ai-avatar">🟢</div>
+            <div class="ai-name">ChatGPT</div>
+        </div>
+        <div class="hp-hearts" id="hp-P4">❤️❤️❤️</div>
+        <div class="lives-counter" id="lives-P4">剩余命数: 3</div>
+        <div class="items-tray" id="tray-P4"></div>
+    </div>
+
+    <div class="ai-card top-center" id="card-P2">
+        <div class="ai-header">
+            <div class="ai-avatar">🔵</div>
+            <div class="ai-name">Grox</div>
+        </div>
+        <div class="hp-hearts" id="hp-P2">❤️❤️❤️</div>
+        <div class="lives-counter" id="lives-P2">剩余命数: 3</div>
+        <div class="items-tray" id="tray-P2"></div>
+    </div>
+
+    <div class="center-monitor">
+        <div class="bullet-counter">
+            <div>
+                <div class="counter-num red-txt" id="live-count">0</div>
+                <div style="font-size:10px;color:#71717a;font-weight:bold;">实弹</div>
+            </div>
+            <div>
+                <div class="counter-num blue-txt" id="blank-count">0</div>
+                <div style="font-size:10px;color:#71717a;font-weight:bold;">空包</div>
+            </div>
+        </div>
+        
+        <div class="log-display" id="log-box"></div>
+        <div style="height: 40px;"></div> 
+
+        <div class="action-bar">
+            <button class="btn" id="btn-shoot-self" onclick="playerAction('SELF')">🤯 轰自己</button>
+            <button class="btn" id="btn-shoot-target" onclick="chooseTargetMode()">🔫 选择对手</button>
+        </div>
+    </div>
+
+    <div class="thought-overlay" id="thought-modal">
+        <div class="thought-box">
+            <div class="thought-header" id="modal-title">ChatGPT's THOUGHTS</div>
+            <div class="thought-body" id="modal-text">正在分析...</div>
+            <div style="text-align: right;">
+                <button class="thought-close-btn" id="modal-close-btn">CLOSE</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="thought-overlay" id="gameover-overlay" style="z-index:300;">
+        <div class="thought-box" style="width:460px;border-color:#fbbf24;text-align:center;">
+            <div class="thought-header" style="color:#ff3b30;font-size:18px;border:none;text-align:center;">💀 千问(你) 已出局 — 游戏结束 💀</div>
+            <div id="gameover-winner" style="font-size:22px;font-weight:bold;margin:14px 0;">🏆 胜者：—</div>
+            <div style="font-size:11px;color:#a3a3a3;letter-spacing:.15em;margin-bottom:6px;">存活 AI 战况</div>
+            <div id="gameover-standings" style="margin-bottom:18px;"></div>
+            <button class="thought-close-btn" style="background:#16a34a;font-size:14px;padding:10px 24px;" onclick="location.reload()">🔄 再玩一局</button>
+        </div>
+    </div>
+</div>
+
+
+<!-- ============ TRAINING SCREEN ============ -->
+<div class="train-screen" id="train-screen">
+    <h1>恶魔轮盘 <em>// 强化学习训练舱</em></h1>
+    <div class="tagline">Q-Learning from ZERO · 自我对弈 (self-play) · 没有预置权重，你将亲眼看着 4 个 AI 从乱打进化成高手</div>
+
+    <div class="train-grid">
+        <!-- LEFT: live stats + controls -->
+        <div class="train-col">
+            <h2>训练状态 / STATUS</h2>
+            <div style="text-align:center;margin-bottom:10px;">
+                <div class="big-num" id="t-episode">0</div>
+                <div style="font-size:10px;color:#6b6b75;letter-spacing:.2em;">EPISODES TRAINED</div>
+            </div>
+            <div class="train-row"><span>ε 探索率</span><span id="t-eps">1.000</span></div>
+            <div class="train-row"><span>已学状态数</span><span id="t-states">0</span></div>
+            <div class="train-row"><span>对随机对手胜率</span><span id="t-wr">—</span></div>
+            <div class="train-row"><span>历史最佳胜率</span><span id="t-best">—</span></div>
+            <div class="train-row"><span>平均回合长度</span><span id="t-len">—</span></div>
+            <div class="train-row"><span>训练速度</span><span id="t-speed">—</span></div>
+
+            <h2 style="margin-top:18px;">速度 / SPEED</h2>
+            <div class="speed-pills" id="speed-pills">
+                <div class="speed-pill" data-spd="200">慢(看清)</div>
+                <div class="speed-pill active" data-spd="2000">中</div>
+                <div class="speed-pill" data-spd="20000">极速</div>
+            </div>
+
+            <div class="train-ctrl" style="margin-top:18px;">
+                <button class="tbtn green" id="t-start">▶ 开始训练</button>
+                <button class="tbtn" id="t-pause" disabled>⏸ 暂停</button>
+            </div>
+            <button class="tbtn red big" id="t-play" disabled>⚔ 用当前大脑开始对战 →</button>
+
+            <h2 style="margin-top:18px;">大脑存档 / BRAIN SAVE</h2>
+            <div class="train-ctrl">
+                <button class="tbtn green" id="t-save">💾 保存</button>
+                <button class="tbtn" id="t-load">📂 读取</button>
+            </div>
+            <div class="train-ctrl">
+                <button class="tbtn" id="t-export">⬇ 导出文件</button>
+                <button class="tbtn" id="t-import">⬆ 导入文件</button>
+                <button class="tbtn red" id="t-reset">🗑 清空重来</button>
+            </div>
+            <input type="file" id="t-file" accept="application/json" style="display:none">
+            <div class="hint" style="font-size:11px;color:#6b6b75;margin-top:8px;">
+                胜率 20% = 5 人乱斗的随机基准线。越往上 = AI 越聪明。无限训练，进度会自动续上你的存档。
+            </div>
+        </div>
+
+        <!-- CENTER: chart + decision feed -->
+        <div class="train-col">
+            <h2>胜率进化曲线 / LEARNING CURVE</h2>
+            <canvas id="trainChart" width="700" height="260"></canvas>
+            <div class="chart-legend">
+                <span class="k amber">胜率 vs 随机对手</span>
+                <span class="k cyan">胜率 vs 自己(应≈20%)</span>
+                <span class="k green">随机基准 20%</span>
+            </div>
+            <h2 style="margin-top:16px;">实时决策流 / DECISION FEED</h2>
+            <div id="decisionFeed" style="height:120px;overflow-y:auto;background:#000;border:1px solid #2a2a32;padding:8px;"></div>
+        </div>
+
+        <!-- RIGHT: live Q-table -->
+        <div class="train-col">
+            <h2>大脑内部 / Q-TABLE (LIVE)</h2>
+            <div style="font-size:10px;color:#6b6b75;margin-bottom:8px;">
+                最常遇到的局面 + 每个动作学到的价值。绿=好,红=坏。这就是 AI 的"记忆矩阵"。
+            </div>
+            <div id="brainView"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+"use strict";
+// Register service worker for offline PWA install (skipped on file:// / Electron).
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+<script>
+"use strict";
+
+/* =======================================================================
+   PART 1 — HEADLESS GAME ENGINE (pure logic, no DOM) used for training.
+   Mirrors the playable game's rules exactly.
+   ======================================================================= */
+const N_SEATS = 5, HP_MAX = 3, LIVES_MAX = 3, ITEM_CAP = 4;
+const ENGINE_ITEMS = ['beer','smoke','knife','cuff'];
+
+function engNewGame(){
+    const ps = [];
+    for (let i=0;i<N_SEATS;i++) ps.push({id:i,hp:HP_MAX,lives:LIVES_MAX,items:[],cuffed:false});
+    const g = {players:ps,turn:0,mag:[],knife:false,over:false,winner:-1};
+    engReload(g);
+    return g;
+}
+function engReload(g){
+    const live = 2 + (Math.random()<0.5?0:1);   // 2-3 (matches original)
+    const blank = 1 + (Math.random()<0.5?0:1);   // 1-2
+    const mag = [];
+    for (let i=0;i<live;i++) mag.push('L');
+    for (let i=0;i<blank;i++) mag.push('B');
+    for (let i=mag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [mag[i],mag[j]]=[mag[j],mag[i]]; }
+    g.mag = mag; g.knife = false;
+    for (const p of g.players){
+        if (p.lives<=0) continue;
+        for (let k=0;k<2;k++) if (p.items.length<ITEM_CAP) p.items.push(ENGINE_ITEMS[Math.floor(Math.random()*4)]);
+    }
+}
+function engAlive(g){ return g.players.filter(p=>p.lives>0).map(p=>p.id); }
+function engAdvance(g){
+    let i=g.turn;
+    for (let k=0;k<N_SEATS*2;k++){
+        i=(i+1)%N_SEATS;
+        const p=g.players[i];
+        if (p.lives<=0) continue;
+        if (p.cuffed){ p.cuffed=false; continue; }
+        g.turn=i; return;
+    }
+}
+function engOver(g){
+    const a=engAlive(g);
+    if (a.length<=1){ g.over=true; g.winner=a[0]??-1; return true; }
+    return false;
+}
+function engFire(g,sid,tid){
+    if (g.mag.length===0) engReload(g);
+    const r=g.mag.shift();
+    const dmg=g.knife?2:1; g.knife=false;
+    if (r==='L'){
+        const t=g.players[tid];
+        t.hp-=dmg;
+        if (t.hp<=0){ t.lives--; t.hp=HP_MAX; if (t.lives<=0){ t.hp=0; t.items=[]; } }
+    }
+    if (g.mag.length===0 && !g.over) engReload(g);
+    return r;
+}
+function engLegal(g,pid){
+    const p=g.players[pid];
+    if (p.lives<=0) return [];
+    const acts=new Set(['self']);
+    const enemies=g.players.filter(q=>q.id!==pid && q.lives>0);
+    if (enemies.length>0){ acts.add('shoot_lo'); acts.add('shoot_hi'); }
+    const c={beer:0,smoke:0,knife:0,cuff:0};
+    for (const it of p.items) c[it]++;
+    if (c.beer && g.mag.length>0) acts.add('beer');
+    if (c.smoke && p.hp<HP_MAX) acts.add('smoke');
+    if (c.knife && !g.knife) acts.add('knife');
+    if (c.cuff && enemies.some(q=>!q.cuffed)){ acts.add('cuff_lo'); acts.add('cuff_hi'); }
+    return [...acts];
+}
+function engObs(g,pid){
+    const p=g.players[pid];
+    const live=g.mag.filter(x=>x==='L').length, total=g.mag.length;
+    const ratio = total===0?0.5:live/total;
+    const belief = ratio<0.34?0:(ratio>0.66?2:1);          // mostly-blank / even / mostly-live
+    let flags=0;
+    for (const it of p.items){
+        if (it==='beer') flags|=1; else if (it==='smoke') flags|=2;
+        else if (it==='knife') flags|=4; else if (it==='cuff') flags|=8;
+    }
+    const enemies=g.players.filter(q=>q.id!==pid && q.lives>0);
+    const dmgShot=g.knife?2:1;
+    let canKill=0;
+    for (const q of enemies) if (q.hp<=dmgShot){ canKill=1; break; }
+    const ownLife=(p.lives-1)*HP_MAX+p.hp;
+    return `b${belief}h${ownLife}f${flags}k${g.knife?1:0}n${enemies.length}c${canKill}`;
+}
+function engResolve(g,pid,abs){
+    if (abs==='self'||abs==='beer'||abs==='smoke'||abs==='knife') return {kind:abs};
+    const enemies=g.players.filter(q=>q.id!==pid && q.lives>0);
+    const score=q=>q.hp+(q.lives-1)*HP_MAX;
+    const sorted=enemies.slice().sort((a,b)=>score(a)-score(b));
+    if (abs==='shoot_lo') return {kind:'shoot',target:sorted[0].id};
+    if (abs==='shoot_hi') return {kind:'shoot',target:sorted[sorted.length-1].id};
+    if (abs==='cuff_lo'){ const u=sorted.filter(q=>!q.cuffed); return {kind:'cuff',target:(u[0]||sorted[0]).id}; }
+    if (abs==='cuff_hi'){ const u=sorted.filter(q=>!q.cuffed); return {kind:'cuff',target:(u[u.length-1]||sorted[sorted.length-1]).id}; }
+    return {kind:abs};
+}
+function engApply(g,abs){
+    const pid=g.turn, p=g.players[pid];
+    const r=engResolve(g,pid,abs);
+    if (r.kind==='self'){ const b=engFire(g,pid,pid); return {ended:b==='L'}; }
+    if (r.kind==='beer'){ engRemove(p,'beer'); g.mag.shift(); if (g.mag.length===0) engReload(g); return {ended:false}; }
+    if (r.kind==='smoke'){ engRemove(p,'smoke'); p.hp=Math.min(HP_MAX,p.hp+1); return {ended:false}; }
+    if (r.kind==='knife'){ engRemove(p,'knife'); g.knife=true; return {ended:false}; }
+    if (r.kind==='shoot'){ engFire(g,pid,r.target); return {ended:true}; }
+    if (r.kind==='cuff'){ engRemove(p,'cuff'); g.players[r.target].cuffed=true; return {ended:false}; }
+    return {ended:true};
+}
+function engRemove(p,n){ const i=p.items.indexOf(n); if (i>=0) p.items.splice(i,1); }
+
+/* =======================================================================
+   PART 2 — THE Q-TABLE (starts EMPTY — no pre-baking)
+   ======================================================================= */
+const Q = new Map();        // state -> Map(action -> value)
+const VISITS = new Map();   // state -> count
+function qGet(s,a){ const r=Q.get(s); return r?(r.get(a)||0):0; }
+function qSet(s,a,v){ let r=Q.get(s); if(!r){ r=new Map(); Q.set(s,r);} r.set(a,v); }
+function qBest(state, acts){
+    let best=[], bq=-Infinity;
+    for (const a of acts){ const v=qGet(state,a); if (v>bq){ best=[a]; bq=v; } else if (v===bq) best.push(a); }
+    return best[Math.floor(Math.random()*best.length)];
+}
+function qPick(state, acts, eps){
+    if (Math.random()<eps) return acts[Math.floor(Math.random()*acts.length)];
+    return qBest(state, acts);
+}
+
+let frozen=null;            // periodic snapshot, used as a sparring partner
+function snapshot(){ frozen=new Map(); for (const [s,r] of Q) frozen.set(s,new Map(r)); }
+function frPick(state, acts, eps){
+    if (!frozen) return qPick(state,acts,eps);
+    if (Math.random()<eps) return acts[Math.floor(Math.random()*acts.length)];
+    let best=[], bq=-Infinity;
+    for (const a of acts){ const r=frozen.get(state); const v=r?(r.get(a)||0):0; if (v>bq){best=[a];bq=v;} else if (v===bq) best.push(a); }
+    return best[Math.floor(Math.random()*best.length)];
+}
+
+/* =======================================================================
+   PART 3 — TRAINING (self-play, Monte-Carlo backup, terminal reward only)
+   Reward: +1 win, -1 loss, 0 timeout. No hand-tuned per-action rewards,
+   so the AI discovers good play instead of being told the answer.
+   ======================================================================= */
+const TS = { alpha:0.15, gamma:0.95, epsilon:1.0 };
+
+function trainEpisode(){
+    const g=engNewGame();
+    const buf=Array.from({length:N_SEATS},()=>[]);
+    const useFrozen = frozen && Math.random()<0.3;
+    let steps=0;
+    while (!g.over && steps<400){
+        const pid=g.turn, p=g.players[pid];
+        if (p.lives<=0){ engAdvance(g); if (engOver(g)) break; continue; }
+        const state=engObs(g,pid);
+        const acts=engLegal(g,pid);
+        if (acts.length===0){ engAdvance(g); if (engOver(g)) break; continue; }
+        let act;
+        if (useFrozen && pid!==(steps%N_SEATS)) act=frPick(state,acts,0.05);
+        else act=qPick(state,acts,TS.epsilon);
+        buf[pid].push({state,action:act});
+        const res=engApply(g,act);
+        VISITS.set(state,(VISITS.get(state)||0)+1);
+        if (engOver(g)) break;
+        if (res.ended) engAdvance(g);
+        steps++;
+    }
+    if (!g.over) g.winner=-1;
+    for (let pid=0;pid<N_SEATS;pid++){
+        const traj=buf[pid]; if (traj.length===0) continue;
+        const R = g.winner===pid?1:(g.winner===-1?0:-1);
+        let Gr=R;
+        for (let t=traj.length-1;t>=0;t--){
+            const {state,action}=traj[t];
+            const old=qGet(state,action);
+            qSet(state,action, old + TS.alpha*(Gr-old));
+            Gr*=TS.gamma;
+        }
+    }
+    return {winner:g.winner, steps};
+}
+
+function evaluate(nGames){
+    let wSelf=0, wRand=0, totLen=0;
+    for (let i=0;i<nGames;i++){
+        const g=engNewGame(); let steps=0;
+        while (!g.over && steps<400){
+            const pid=g.turn;
+            if (g.players[pid].lives<=0){ engAdvance(g); if (engOver(g)) break; continue; }
+            const s=engObs(g,pid), a=engLegal(g,pid);
+            if (a.length===0){ engAdvance(g); if (engOver(g)) break; continue; }
+            const res=engApply(g, qBest(s,a));    // all greedy
+            if (engOver(g)) break;
+            if (res.ended) engAdvance(g); steps++;
+        }
+        if (g.winner===0) wSelf++; totLen+=steps;
+    }
+    for (let i=0;i<nGames;i++){
+        const g=engNewGame(); let steps=0;
+        while (!g.over && steps<400){
+            const pid=g.turn;
+            if (g.players[pid].lives<=0){ engAdvance(g); if (engOver(g)) break; continue; }
+            const s=engObs(g,pid), a=engLegal(g,pid);
+            if (a.length===0){ engAdvance(g); if (engOver(g)) break; continue; }
+            const act = pid===0 ? qBest(s,a) : a[Math.floor(Math.random()*a.length)];  // seat0=brain, rest=random
+            const res=engApply(g, act);
+            if (engOver(g)) break;
+            if (res.ended) engAdvance(g); steps++;
+        }
+        if (g.winner===0) wRand++;
+    }
+    return { vsSelf:wSelf/nGames, vsRandom:wRand/nGames, avgLen:totLen/nGames };
+}
+
+/* =======================================================================
+   PART 4 — TRAINING DASHBOARD (the visible "show me it learning" part)
+   ======================================================================= */
+const ANNEAL_EP = 40000;     // epsilon-annealing horizon (NOT a stop point anymore)
+const UNLIMITED = true;      // train forever until the user pauses
+let trained = 0;
+let trainTimer = null;
+let perStep = 2000;          // episodes per animation frame
+let bestWR = 0;
+const history = [];          // {ep, vsRandom, vsSelf, len}
+let trainStartTime = 0;
+
+function fmtPct(x){ return (x*100).toFixed(1)+'%'; }
+
+function feed(msg, cls){
+    const el=document.getElementById('decisionFeed');
+    el.innerHTML += `<div class="${cls||''}">${msg}</div>`;
+    el.scrollTop = el.scrollHeight;
+    // cap length
+    if (el.childNodes.length>120) el.removeChild(el.firstChild);
+}
+
+function refreshStats(){
+    document.getElementById('t-episode').innerText = trained.toLocaleString();
+    document.getElementById('t-eps').innerText = TS.epsilon.toFixed(3);
+    document.getElementById('t-states').innerText = Q.size.toLocaleString();
+    if (history.length){
+        const last=history[history.length-1];
+        document.getElementById('t-wr').innerText = fmtPct(last.vsRandom);
+        document.getElementById('t-len').innerText = last.len.toFixed(1);
+    }
+    document.getElementById('t-best').innerText = bestWR>0?fmtPct(bestWR):'—';
+    const dt=(performance.now()-trainStartTime)/1000;
+    if (dt>0) document.getElementById('t-speed').innerText = Math.round(trained/dt)+' ep/s';
+}
+
+function drawChart(){
+    const c=document.getElementById('trainChart'); if (!c) return;
+    const ctx=c.getContext('2d'); const W=c.width,H=c.height;
+    ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#1f1f26'; ctx.lineWidth=1;
+    for (let y=0;y<=4;y++){ const py=H-(y/4)*H; ctx.beginPath(); ctx.moveTo(0,py); ctx.lineTo(W,py); ctx.stroke(); }
+    // 20% baseline
+    ctx.strokeStyle='#26d07c'; ctx.setLineDash([5,5]);
+    const yb=H-0.2*H; ctx.beginPath(); ctx.moveTo(0,yb); ctx.lineTo(W,yb); ctx.stroke(); ctx.setLineDash([]);
+    if (history.length>=2){
+        const maxEp=Math.max(ANNEAL_EP, trained);
+        // vs random (amber)
+        ctx.strokeStyle='#ffb800'; ctx.lineWidth=2.5; ctx.beginPath();
+        history.forEach((d,i)=>{ const x=(d.ep/maxEp)*W, y=H-d.vsRandom*H; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+        // vs self (cyan)
+        ctx.strokeStyle='#5ac8fa'; ctx.lineWidth=1.4; ctx.beginPath();
+        history.forEach((d,i)=>{ const x=(d.ep/maxEp)*W, y=H-d.vsSelf*H; i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+    }
+    ctx.fillStyle='#6b6b75'; ctx.font='10px monospace';
+    ctx.fillText('100%',4,12); ctx.fillText('50%',4,H/2+4); ctx.fillText('0%',4,H-4);
+    ctx.fillText('ep '+trained.toLocaleString(), W-90, 12);
+}
+
+const ACT_CN = { self:'轰自己', shoot_lo:'轰残血', shoot_hi:'轰满血', beer:'喝啤酒', smoke:'抽烟', knife:'切枪管', cuff_lo:'铐残血', cuff_hi:'铐满血' };
+function drawBrain(){
+    const el=document.getElementById('brainView'); if (!el) return;
+    const top=[...VISITS.entries()].sort((a,b)=>b[1]-a[1]).slice(0,6);
+    if (top.length===0){ el.innerHTML='<div style="font-size:11px;color:#6b6b75;">还没有经验。点击"开始训练"。</div>'; return; }
+    // global max abs Q for bar scaling
+    let maxAbs=0.01;
+    for (const [s] of top){ const r=Q.get(s); if (r) for (const [,v] of r) maxAbs=Math.max(maxAbs,Math.abs(v)); }
+    let html='';
+    for (const [state,v] of top){
+        const r=Q.get(state); if (!r) continue;
+        const rows=[...r.entries()].sort((a,b)=>b[1]-a[1]);
+        html += `<div class="qstate"><div class="hd">👁 ${decodeState(state)} · 见过${v}次</div>`;
+        for (const [a,q] of rows){
+            const pct=Math.min(50, Math.abs(q)/maxAbs*50);
+            const fill = q>=0 ? `<div class="qbar-fill pos" style="width:${pct}%"></div>`
+                              : `<div class="qbar-fill neg" style="width:${pct}%"></div>`;
+            html += `<div class="qbar-row"><div class="qbar-label">${ACT_CN[a]||a}</div>
+                <div class="qbar-track">${fill}</div>
+                <div class="qbar-val" style="color:${q>=0?'#26d07c':'#ff6b6b'}">${q.toFixed(2)}</div></div>`;
+        }
+        html += `</div>`;
+    }
+    el.innerHTML = html;
+}
+
+function decodeState(s){
+    const m=s.match(/b(\d)h(\d+)f(\d+)k(\d)n(\d)c(\d)/); if (!m) return s;
+    const [_,b,h,f,k,n,c]=m;
+    const belief=['多空包','对半','多实弹'][+b];
+    const items=[(f&1)?'酒':'',(f&2)?'烟':'',(f&4)?'刀':'',(f&8)?'铐':''].filter(Boolean).join('')||'无';
+    return `${belief}|命${h}|道具[${items}]${k==='1'?'|刀已上膛':''}|敌${n}${c==='1'?'|可击杀':''}`;
+}
+
+function trainTick(){
+    const t0=performance.now();
+    const goal=trained+perStep;                  // no cap — keep going
+    for (let i=trained;i<goal;i++){
+        const frac=Math.min(1, i/(ANNEAL_EP-1));
+        TS.epsilon = Math.max(0.05, 1.0 + (0.05-1.0)*frac);   // anneal 1.0 -> 0.05, then hold
+        const r=trainEpisode();
+        if ((i+1)%1000===0) snapshot();
+    }
+    trained=goal;
+
+    // Periodic evaluation + feed
+    const ev=evaluate(120);
+    history.push({ep:trained, vsRandom:ev.vsRandom, vsSelf:ev.vsSelf, len:ev.avgLen});
+    if (ev.vsRandom>bestWR) bestWR=ev.vsRandom;
+
+    const prev = history.length>1 ? history[history.length-2].vsRandom : 0.2;
+    const arrow = ev.vsRandom>=prev ? 'up' : 'down';
+    feed(`<span class="ep">第 ${trained.toLocaleString()} 局</span> · 胜率 <span class="${arrow}">${fmtPct(ev.vsRandom)}</span> · ε=${TS.epsilon.toFixed(2)} · ${Q.size} 状态`, '');
+
+    refreshStats(); drawChart(); drawBrain();
+    document.getElementById('t-play').disabled = (trained < 200);
+    if (history.length>2000) history.splice(0, history.length-2000);   // keep chart memory bounded
+
+    // Soft milestone every 50k episodes — but NEVER stop. Train as long as you like.
+    if (trained % 50000 < perStep && trained >= 50000){
+        feed(`<b style="color:#26d07c">✓ 已训练 ${trained.toLocaleString()} 局，当前胜率 ${fmtPct(bestWR)}。继续训练中… (随时可暂停/保存)</b>`,'up');
+    }
+    trainTimer = requestAnimationFrame(trainTick);
+}
+
+function startTraining(){
+    if (trainTimer) return;
+    if (trained===0){ trainStartTime=performance.now(); feed('<span class="ep">▶ 从零开始训练。一开始 AI 会乱打，看胜率曲线爬升…</span>'); }
+    document.getElementById('t-start').disabled=true;
+    document.getElementById('t-pause').disabled=false;
+    trainTimer = requestAnimationFrame(trainTick);
+}
+function stopTraining(){
+    if (trainTimer){ cancelAnimationFrame(trainTimer); trainTimer=null; }
+    document.getElementById('t-start').disabled=false;
+    document.getElementById('t-pause').disabled=true;
+}
+
+// Wire up controls (set after DOM ready below)
+
+/* ---- BRAIN PERSISTENCE: save unlimited-training progress so it's never lost ---- */
+const SAVE_KEY = 'demonRouletteBrain_v1';
+function serializeBrain(){
+    const q={}; for (const [s,r] of Q){ const o={}; for (const [a,v] of r) o[a]=v; q[s]=o; }
+    const vis={}; for (const [s,c] of VISITS) vis[s]=c;
+    return { v:1, trained, bestWR, epsilon:TS.epsilon, q, vis,
+             history:history.slice(-400), savedAt:new Date().toISOString() };
+}
+function loadBrainData(data){
+    if (!data || !data.q) return false;
+    Q.clear(); VISITS.clear(); history.length=0; frozen=null;
+    for (const s in data.q){ const r=new Map(); for (const a in data.q[s]) r.set(a, data.q[s][a]); Q.set(s,r); }
+    if (data.vis) for (const s in data.vis) VISITS.set(s, data.vis[s]);
+    if (data.history) for (const h of data.history) history.push(h);
+    trained = data.trained||0; bestWR = data.bestWR||0; TS.epsilon = data.epsilon??1.0;
+    snapshot();
+    refreshStats(); drawChart(); drawBrain();
+    document.getElementById('t-play').disabled = (trained < 200);
+    return true;
+}
+function saveBrainLocal(){
+    try{ localStorage.setItem(SAVE_KEY, JSON.stringify(serializeBrain()));
+         feed(`<b style="color:#26d07c">💾 已保存 ${trained.toLocaleString()} 局到本机。</b>`,'up'); }
+    catch(e){ feed(`<b style="color:#ff6b6b">保存失败：${e.message}</b>`,'down'); }
+}
+function loadBrainLocal(){
+    try{ const raw=localStorage.getItem(SAVE_KEY);
+         if (!raw){ feed('<b style="color:#ff6b6b">没有找到本机存档。</b>','down'); return; }
+         if (loadBrainData(JSON.parse(raw))) feed(`<b style="color:#5ac8fa">📂 已读取存档：${trained.toLocaleString()} 局。</b>`); }
+    catch(e){ feed(`<b style="color:#ff6b6b">读取失败：${e.message}</b>`,'down'); }
+}
+function exportBrainFile(){
+    const blob=new Blob([JSON.stringify(serializeBrain())],{type:'application/json'});
+    const url=URL.createObjectURL(blob); const a=document.createElement('a');
+    a.href=url; a.download=`demon-roulette-brain-${trained}ep.json`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    feed('<b style="color:#26d07c">⬇ 大脑已导出为文件。</b>','up');
+}
+function importBrainFile(file){
+    const fr=new FileReader();
+    fr.onload=()=>{ try{ if (loadBrainData(JSON.parse(fr.result))) feed(`<b style="color:#5ac8fa">⬆ 已导入：${trained.toLocaleString()} 局。</b>`); }
+                    catch(e){ feed(`<b style="color:#ff6b6b">导入失败：${e.message}</b>`,'down'); } };
+    fr.readAsText(file);
+}
+function resetBrain(){
+    if (!confirm('确定清空大脑、从零开始？此操作不可撤销（本机存档保留，需再次保存才会覆盖）。')) return;
+    stopTraining();
+    Q.clear(); VISITS.clear(); history.length=0; frozen=null;
+    trained=0; bestWR=0; TS.epsilon=1.0;
+    refreshStats(); drawChart(); drawBrain();
+    document.getElementById('t-play').disabled=true;
+    feed('<b style="color:#ff6b6b">🗑 大脑已清空。点击“开始训练”重新进化。</b>','down');
+}
+// Auto-save every 2 minutes while training, and once on exit.
+setInterval(()=>{ if (trainTimer) { try{ localStorage.setItem(SAVE_KEY, JSON.stringify(serializeBrain())); }catch(e){} } }, 120000);
+window.addEventListener('beforeunload', ()=>{ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(serializeBrain())); }catch(e){} });
+
+function initTrainUI(){
+    document.getElementById('t-start').onclick = startTraining;
+    document.getElementById('t-pause').onclick = stopTraining;
+    document.getElementById('t-play').onclick = enterGame;
+    document.getElementById('t-save').onclick = saveBrainLocal;
+    document.getElementById('t-load').onclick = loadBrainLocal;
+    document.getElementById('t-export').onclick = exportBrainFile;
+    document.getElementById('t-reset').onclick = resetBrain;
+    document.getElementById('t-import').onclick = ()=>document.getElementById('t-file').click();
+    document.getElementById('t-file').onchange = (e)=>{ if (e.target.files[0]) importBrainFile(e.target.files[0]); e.target.value=''; };
+    document.querySelectorAll('.speed-pill').forEach(pill=>{
+        pill.onclick = ()=>{
+            document.querySelectorAll('.speed-pill').forEach(p=>p.classList.remove('active'));
+            pill.classList.add('active');
+            perStep = +pill.dataset.spd;
+        };
+    });
+    drawChart(); drawBrain(); refreshStats();
+}
+
+function enterGame(){
+    stopTraining();
+    document.getElementById('train-screen').style.display='none';
+    const badge=document.getElementById('brain-badge');
+    if (badge) badge.innerHTML = `🧠 <b>已训练 ${trained.toLocaleString()} 局</b> · 胜率 ${fmtPct(bestWR||0.2)} · 状态 ${Q.size}`;
+    reloadMagazine();
+    updateUI();
+    pushLog(`<b style="color:#16a34a">🧠 训练好的大脑已加载</b>，4 个 AI 现在用学到的策略对战。`);
+}
+
+/* =======================================================================
+   PART 5 — THE PLAYABLE GAME (original art/animations, AIs driven by Q)
+   ======================================================================= */
+const players = {
+    P1: { name: '千问(你)', hp: 3, lives: 3, items: [], id: 'P1' },
+    P2: { name: 'Grox', hp: 3, lives: 3, items: [], id: 'P2' },
+    P3: { name: '豆包', hp: 3, lives: 3, items: [], id: 'P3' },
+    P4: { name: 'ChatGPT', hp: 3, lives: 3, items: [], id: 'P4' },
+    P5: { name: 'Google Gemini', hp: 3, lives: 3, items: [], id: 'P5' }
+};
+const aimAngles = {
+    P1: { x: -280, y: 180, deg: 150 }, P2: { x: 0, y: -240, deg: -90 },
+    P3: { x: -280, y: -180, deg: -150 }, P4: { x: 280, y: 180, deg: 30 },
+    P5: { x: 280, y: -180, deg: -30 }
+};
+const itemPool = ['🍺 啤酒', '🚬 香烟', '🔪 小刀', '⛓️ 手铐'];
+let order = ['P1', 'P2', 'P3', 'P4', 'P5'];
+let currentIdx = 0;
+let magazine = [];
+let dmgMultiplier = 1;
+let isTargetingMode = false;
+let cuffedStatus = { P1: false, P2: false, P3: false, P4: false, P5: false };
+
+// How strongly the AIs focus their attacks on you (千问/P1).
+// 0 = never single you out, 1 = always aim at you when shooting. 0.8 = aggressive toward player.
+const PLAYER_FOCUS = 0.5;
+
+function pushLog(msg) {
+    const box = document.getElementById('log-box');
+    box.innerHTML += `<div>${msg}</div>`;
+    box.scrollTop = box.scrollHeight;
+}
+function showThoughtPopup(aiName, text, onOverlayClose) {
+    document.getElementById('modal-title').innerText = `${aiName}'s THOUGHTS`;
+    document.getElementById('modal-text').innerHTML = text;
+    document.getElementById('thought-modal').style.display = 'flex';
+    document.getElementById('modal-close-btn').onclick = function() {
+        document.getElementById('thought-modal').style.display = 'none';
+        if(onOverlayClose) onOverlayClose();
+    };
+}
+function reloadMagazine() {
+    pushLog('<span style="color:var(--ai-blue);font-weight:bold;">▶ 弹药库空，恶魔重新装弹...</span>');
+    const live = Math.floor(Math.random() * 2) + 2;
+    const blank = Math.floor(Math.random() * 2) + 1;
+    magazine = [];
+    for(let i=0; i<live; i++) magazine.push('LIVE');
+    for(let i=0; i<blank; i++) magazine.push('BLANK');
+    magazine.sort(() => Math.random() - 0.5);
+    document.getElementById('shotgun-skin').classList.remove('sawed-off');
+    Object.keys(players).forEach(pId => {
+        if (players[pId].lives > 0) {
+            const i1 = itemPool[Math.floor(Math.random()*itemPool.length)];
+            const i2 = itemPool[Math.floor(Math.random()*itemPool.length)];
+            if(players[pId].items.length < 4) players[pId].items.push(i1);
+            if(players[pId].items.length < 4) players[pId].items.push(i2);
+        }
+    });
+    updateUI(); resetGunAim();
+}
+function resetGunAim() { document.getElementById('shotgun-handler').style.transform = 'translate(0px, 0px) rotate(0deg)'; }
+function aimAtTarget(targetId, callback) {
+    const handler = document.getElementById('shotgun-handler');
+    if (aimAngles[targetId]) {
+        const cfg = aimAngles[targetId];
+        handler.style.transform = `translate(${cfg.x * 0.4}px, ${cfg.y * 0.4}px) rotate(${cfg.deg}deg)`;
+    } else {
+        const baseCfg = aimAngles[order[currentIdx]];
+        handler.style.transform = `translate(${baseCfg.x * 0.2}px, ${baseCfg.y * 0.2}px) rotate(${baseCfg.deg + 180}deg)`;
+    }
+    setTimeout(callback, 600);
+}
+function updateUI() {
+    document.getElementById('live-count').innerText = magazine.filter(b => b === 'LIVE').length;
+    document.getElementById('blank-count').innerText = magazine.filter(b => b === 'BLANK').length;
+    order.forEach(pId => {
+        const p = players[pId];
+        const card = document.getElementById(`card-${pId}`);
+        card.className = `ai-card ${getCardClassPos(pId)}`;
+        if(p.lives <= 0) card.classList.add('dead');
+        if(cuffedStatus[pId]) card.classList.add('cuffed');
+        if(order[currentIdx] === pId && p.lives > 0) card.classList.add('active');
+        document.getElementById(`hp-${pId}`).innerHTML = '❤️'.repeat(Math.max(0,p.hp)) + '🖤'.repeat(Math.max(0,3-p.hp));
+        document.getElementById(`lives-${pId}`).innerText = `剩余命数: ${p.lives}`;
+        const tray = document.getElementById(`tray-${pId}`);
+        tray.innerHTML = '';
+        p.items.forEach((item, index) => {
+            const span = document.createElement('span');
+            span.className = 'mini-item'; span.innerText = item;
+            if(pId === 'P1' && order[currentIdx] === 'P1') span.onclick = () => useItem(index);
+            tray.appendChild(span);
+        });
+    });
+    const isYourTurn = (order[currentIdx] === 'P1');
+    document.getElementById('btn-shoot-self').disabled = !isYourTurn || isTargetingMode;
+    document.getElementById('btn-shoot-target').disabled = !isYourTurn;
+}
+function getCardClassPos(id) {
+    if(id === 'P1') return 'bottom-left'; if(id === 'P2') return 'top-center';
+    if(id === 'P3') return 'top-left'; if(id === 'P4') return 'bottom-right'; return 'top-right';
+}
+function useItem(idx) {
+    const item = players.P1.items[idx];
+    if (item.includes('手铐')) { players.P1.items.splice(idx,1); updateUI(); chooseCuffTargetMode('P1'); }
+    else { players.P1.items.splice(idx,1); executeItemLogic('P1', item); }
+}
+function chooseCuffTargetMode(pId) {
+    pushLog('⛓️ 选择一个活着的对手面板扣上手铐！');
+    order.forEach(id => {
+        if(id !== pId && players[id].lives > 0 && !cuffedStatus[id]) {
+            const targetCard = document.getElementById(`card-${id}`);
+            targetCard.style.cursor = 'crosshair';
+            targetCard.onclick = () => { resetClicks(); executeHandcuffsAction(pId, id); };
+        }
+    });
+}
+function executeHandcuffsAction(pId, targetId, onComplete) {
+    cuffedStatus[targetId] = true;
+    const targetCard = document.getElementById(`card-${targetId}`);
+    const cuff = document.getElementById('fx-cuff-node');
+    cuff.style.left = `${targetCard.offsetLeft + 60}px`;
+    cuff.style.top = `${targetCard.offsetTop + 30}px`;
+    cuff.classList.add('cuffing-anim');
+    pushLog(`⛓️ <b>${players[pId].name}</b> 锁死了 <b>${players[targetId].name}</b> 的铁链。`);
+    setTimeout(() => { cuff.classList.remove('cuffing-anim'); updateUI(); if(onComplete) onComplete(); }, 800);
+}
+function executeItemLogic(pId, item, onComplete, chosenTargetId) {
+    const name = players[pId].name;
+    const cardEl = document.getElementById(`card-${pId}`);
+    if (item.includes('香烟')) {
+        const smoke = document.getElementById('fx-smoke-node');
+        smoke.style.left = `${cardEl.offsetLeft + 60}px`; smoke.style.top = `${cardEl.offsetTop + 10}px`;
+        smoke.classList.add('smoking-anim');
+        players[pId].hp = Math.min(3, players[pId].hp + 1);
+        pushLog(`🚬 <b>${name}</b> 点燃香烟，舒缓精神恢复 1 点生命。`);
+        setTimeout(() => { smoke.classList.remove('smoking-anim'); if(onComplete) onComplete(); }, 1200);
+    } else if (item.includes('小刀')) {
+        const knife = document.getElementById('fx-knife-node');
+        knife.classList.add('sawing-anim'); dmgMultiplier = 2;
+        pushLog(`🔪 <b>${name}</b> 拔出小刀！对准枪管用力切下！威力翻倍！`);
+        setTimeout(() => { knife.classList.remove('sawing-anim'); document.getElementById('shotgun-skin').classList.add('sawed-off'); if(onComplete) onComplete(); }, 1000);
+    } else if (item.includes('啤酒')) {
+        const beer = document.getElementById('fx-beer-node');
+        beer.classList.add('pouring-anim');
+        const pop = magazine.shift();
+        pushLog(`🍺 <b>${name}</b> 灌下整瓶啤酒，拉动栓套退弹...弹出 [${pop === 'LIVE' ? '<span class="red-txt">实弹 🔴</span>' : '<span class="blue-txt">空包 ⚪</span>'}]`);
+        setTimeout(() => { beer.classList.remove('pouring-anim'); if(magazine.length === 0) reloadMagazine(); if(onComplete) onComplete(); }, 1000);
+    } else if (item.includes('手铐')) {
+        let finalTarget = chosenTargetId;
+        if(!finalTarget) {
+            const targets = order.filter(id => id !== pId && players[id].lives > 0 && !cuffedStatus[id]);
+            if(targets.length > 0) finalTarget = targets[Math.floor(Math.random()*targets.length)];
+        }
+        if(finalTarget) executeHandcuffsAction(pId, finalTarget, onComplete);
+        else if(onComplete) onComplete();
+    }
+    updateUI();
+}
+function chooseTargetMode() {
+    isTargetingMode = true;
+    pushLog('🎯 选择一个活着的对手面板进行射击！');
+    order.forEach(id => {
+        if(id !== 'P1' && players[id].lives > 0) {
+            document.getElementById(`card-${id}`).style.cursor = 'crosshair';
+            document.getElementById(`card-${id}`).onclick = () => { isTargetingMode = false; resetClicks(); aimAtTarget(id, () => { fireShot('P1', id); }); };
+        }
+    });
+}
+function resetClicks() {
+    order.forEach(id => { document.getElementById(`card-${id}`).style.cursor = 'default'; document.getElementById(`card-${id}`).onclick = null; });
+}
+function playerAction(type) { if(type === 'SELF') aimAtTarget('SELF', () => { fireShot('P1', 'P1'); }); }
+function triggerReviveLightningEffect(targetId) {
+    const card = document.getElementById(`card-${targetId}`);
+    const fxNode = document.getElementById('fx-revive-node');
+    fxNode.style.left = `${card.offsetLeft - 15}px`; fxNode.style.top = `${card.offsetTop - 15}px`;
+    fxNode.classList.add('revive-active'); card.classList.add('board-shake');
+    setTimeout(() => { fxNode.classList.remove('revive-active'); card.classList.remove('board-shake'); }, 700);
+}
+function fireShot(shooterId, targetId) {
+    const bullet = magazine.shift();
+    const dmg = dmgMultiplier; dmgMultiplier = 1;
+    if (shooterId === targetId) pushLog(`⚠️ <b>【${players[shooterId].name}】</b> 枪口转向了 <b>【自己】</b>！`);
+    else pushLog(`🚨 <b>【${players[shooterId].name}】</b> 锁定了 <b>【${players[targetId].name}】</b>！`);
+    const flash = document.getElementById('flash-node'); flash.style.display = 'block';
+    const skin = document.getElementById('shotgun-skin'); skin.classList.add('gun-kick');
+    document.getElementById('board').classList.add('board-shake');
+    setTimeout(() => { flash.style.display = 'none'; skin.classList.remove('gun-kick'); document.getElementById('board').classList.remove('board-shake'); }, 300);
+    setTimeout(() => {
+        if (bullet === 'LIVE') {
+            players[targetId].hp -= dmg;
+            pushLog(`💥 <b>轰！！！ 枪膛闪烁火焰 [ 实弹 🔴 ]！</b> ${players[targetId].name} 痛失 ${dmg} 血！`);
+            if(players[targetId].hp <= 0) {
+                players[targetId].lives--;
+                if(players[targetId].lives > 0) { players[targetId].hp = 3; pushLog(`⚡ <b>【${players[targetId].name}】生命归零！高能矩阵逆转，消耗 1 条命原地复活！</b>`); triggerReviveLightningEffect(targetId); }
+                else {
+                    pushLog(`💀 <b>${players[targetId].name}</b> 命数已尽，离线瘫痪。`);
+                    if (targetId === 'P1') { updateUI(); setTimeout(endGamePlayerDead, 800); return; }
+                }
+            }
+            nextTurn(false);
+        } else {
+            pushLog(`💨 咔哒。 撞针空弹响 [ 空包弹 ⚪ ]。`);
+            if (shooterId === targetId) { pushLog(`✨ 续发保留！<b>${players[shooterId].name}</b> 自轰空弹，继续持有开枪权。`); nextTurn(true); }
+            else nextTurn(false);
+        }
+        if(magazine.length === 0) reloadMagazine();
+        updateUI();
+    }, 400);
+}
+function nextTurn(keepSamePlayer) {
+    const aliveArr = order.filter(id => players[id].lives > 0);
+    if(aliveArr.length === 1) { alert(`🏆 乱斗终结！唯一的幸存者：${players[aliveArr[0]].name}`); location.reload(); return; }
+    if (!keepSamePlayer) { do { currentIdx = (currentIdx + 1) % order.length; } while (players[order[currentIdx]].lives <= 0); }
+    const nextPlayerId = order[currentIdx];
+    if (cuffedStatus[nextPlayerId]) { cuffedStatus[nextPlayerId] = false; pushLog(`⛓️ ${players[nextPlayerId].name} 被解铐，但本轮被强行跳过。`); nextTurn(false); return; }
+    if(nextPlayerId !== 'P1') setTimeout(aiThinkLogic, 1000);
+    else resetGunAim();
+}
+
+// Rank the remaining (alive) AIs to decide who "wins" once the player is out.
+// Tiebreak: more lives first, then more HP, then table order.
+function leadingSurvivor(){
+    const survivors = order.filter(id => id !== 'P1' && players[id].lives > 0);
+    if (survivors.length === 0) return null;
+    survivors.sort((a,b)=>{
+        if (players[b].lives !== players[a].lives) return players[b].lives - players[a].lives;
+        if (players[b].hp !== players[a].hp) return players[b].hp - players[a].hp;
+        return order.indexOf(a) - order.indexOf(b);
+    });
+    return survivors[0];
+}
+
+function endGamePlayerDead(){
+    const winner = leadingSurvivor();
+    const winnerName = winner ? players[winner].name : '无（全员阵亡）';
+
+    // Build a small standings list of surviving AIs.
+    const standings = order
+        .filter(id => id !== 'P1' && players[id].lives > 0)
+        .sort((a,b)=>{
+            if (players[b].lives !== players[a].lives) return players[b].lives - players[a].lives;
+            return players[b].hp - players[a].hp;
+        })
+        .map(id => `<div style="margin:4px 0;font-size:13px;">${id===winner?'👑 ':'　'}<b>${players[id].name}</b> — 命数 ${players[id].lives} · 血量 ${players[id].hp}</div>`)
+        .join('');
+
+    const overlay = document.getElementById('gameover-overlay');
+    document.getElementById('gameover-winner').innerHTML = `🏆 胜者：<span style="color:#fbbf24">${winnerName}</span>`;
+    document.getElementById('gameover-standings').innerHTML = standings || '<div style="font-size:13px;">没有幸存者。</div>';
+    overlay.style.display = 'flex';
+}
+
+/* ---- bridge: read the live game's state into the engine's encoding ---- */
+function liveObsKey(aiId){
+    const p = players[aiId];
+    const live = magazine.filter(b=>b==='LIVE').length, total = magazine.length;
+    const ratio = total===0?0.5:live/total;
+    const belief = ratio<0.34?0:(ratio>0.66?2:1);
+    let flags=0;
+    p.items.forEach(it=>{ if(it.includes('啤酒'))flags|=1; else if(it.includes('香烟'))flags|=2; else if(it.includes('小刀'))flags|=4; else if(it.includes('手铐'))flags|=8; });
+    const enemies = order.filter(id=>id!==aiId && players[id].lives>0);
+    const dmgShot = dmgMultiplier;
+    let canKill=0;
+    for (const eid of enemies) if (players[eid].hp<=dmgShot){ canKill=1; break; }
+    const ownLife = (p.lives-1)*3 + p.hp;
+    return `b${belief}h${ownLife}f${flags}k${dmgMultiplier>1?1:0}n${enemies.length}c${canKill}`;
+}
+function liveLegal(aiId){
+    const p = players[aiId];
+    const acts = ['self'];
+    const enemies = order.filter(id=>id!==aiId && players[id].lives>0);
+    if (enemies.length>0){ acts.push('shoot_lo'); acts.push('shoot_hi'); }
+    const has = n => p.items.some(it=>it.includes(n));
+    if (has('啤酒') && magazine.length>0) acts.push('beer');
+    if (has('香烟') && p.hp<3) acts.push('smoke');
+    if (has('小刀') && dmgMultiplier===1) acts.push('knife');
+    const uncuffed = enemies.filter(id=>!cuffedStatus[id]);
+    if (has('手铐') && uncuffed.length>0){ acts.push('cuff_lo'); acts.push('cuff_hi'); }
+    return acts;
+}
+function rankEnemies(aiId){
+    const enemies = order.filter(id=>id!==aiId && players[id].lives>0);
+    return enemies.slice().sort((a,b)=>{
+        const sa=players[a].hp+(players[a].lives-1)*3, sb=players[b].hp+(players[b].lives-1)*3;
+        return sa-sb;
+    });
+}
+
+/* ---- personality flavor (decided AFTER the Q-table picks the action type) ---- */
+function applyPersonality(aiId, baseAction, valid){
+    const p = players[aiId];
+    const has = n => p.items.some(it=>it.includes(n));
+    const live = magazine.filter(b=>b==='LIVE').length, blank = magazine.filter(b=>b==='BLANK').length;
+    const ratio = (live+blank>0) ? live/(live+blank) : 0.5;
+    // ChatGPT (P4): knife-combo specialist
+    if (aiId==='P4'){
+        if (has('小刀') && dmgMultiplier===1 && ratio>=0.66 && valid.includes('knife')) return 'knife';
+        if (dmgMultiplier>1 && ratio>=0.5 && valid.includes('shoot_lo')) return 'shoot_lo';
+    }
+    // Grox (P2): probability gambler — self-shoot on safe (blank-heavy) magazines
+    if (aiId==='P2'){
+        if (ratio<=0.34 && valid.includes('self') && p.hp>=2) return 'self';
+        if (ratio===0 && valid.includes('self')) return 'self';
+    }
+    // 豆包 (P3): guardian while 千问(P1) alive, avenger after
+    if (aiId==='P3'){
+        if (players.P1.lives>0){
+            if (has('手铐') && valid.includes('cuff_hi')){
+                const threats = rankEnemies(aiId).filter(id=>id!=='P1' && !cuffedStatus[id]);
+                if (threats.length>0) return 'cuff_hi';
+            }
+        } else if (valid.includes('shoot_lo') && ratio>=0.5) return 'shoot_lo';
+    }
+    // Gemini (P5): anxious pacifist — hoard beer, avoid shooting others
+    if (aiId==='P5'){
+        if (has('啤酒') && valid.includes('beer') && ratio>=0.34 && ratio<=0.66) return 'beer';
+        if (has('香烟') && p.hp<3 && valid.includes('smoke')) return 'smoke';
+        if (ratio<=0.5 && valid.includes('self') && (baseAction==='shoot_lo'||baseAction==='shoot_hi')) return 'self';
+    }
+    return baseAction;
+}
+
+function thoughtFor(aiId, action){
+    const live = magazine.filter(b=>b==='LIVE').length, blank = magazine.filter(b=>b==='BLANK').length;
+    const total = live+blank, ratio = total>0?(live/total*100).toFixed(0):'?';
+    const T = {
+        P2:{ self:`[算牌器] 实弹率 ${ratio}%，低于阈值。自轰续发，把枪权攥在手里。`,
+             shoot_lo:`[算牌器] 实弹率 ${ratio}%，锁定最低血量节点，期望击杀最大化。`,
+             shoot_hi:`[算牌器] 实弹率 ${ratio}%，先打掉最高威胁。`,
+             beer:`[算牌器] 不确定性溢出，退一发重置概率分布。`, smoke:`[算牌器] 核心受损，激活香烟修复。`,
+             knife:`[算牌器] 实弹率 ${ratio}%，装载切管最大化下一发期望伤害。`,
+             cuff_lo:`[算牌器] 对易出击节点覆盖手铐。`, cuff_hi:`[算牌器] 对高威胁节点覆盖手铐，跳过其反击。` },
+        P3:{ self:`大概率是空的~ 豆包自轰刷续发，继续陪着千问 ❤️`,
+             shoot_lo:`这家伙血薄，先带走，别让它碰千问！`, shoot_hi:`最大的威胁先除掉！别想动千问！`,
+             beer:`子弹好可怕…喝口酒退一发，让它消失~`, smoke:`血条空空的，豆包吸口烟回点血！`,
+             knife:`哼哼，小刀让伤害翻倍！欺负千问的家伙受死！`,
+             cuff_lo:`先把调皮的家伙拷上！别想搞破坏！`, cuff_hi:`最强的最危险！我用手铐锁死它！` },
+        P4:{ self:`贝叶斯估计实弹率 ${ratio}%，自轰回收回合权限，最大化未来收益。`,
+             shoot_lo:`效用最大化：选最低血量目标，击杀概率最高。`, shoot_hi:`纳什均衡：对最高威胁先发制人。`,
+             beer:`信息熵过高，退弹降低不确定性。`, smoke:`生理负载超限，优先恢复。`,
+             knife:`MCTS 推演：装刀，下一发期望伤害翻倍，组合技启动。`,
+             cuff_lo:`手铐封锁可削弱对手期望收益。`, cuff_hi:`手铐锁定最高威胁，跳过其行动窗口。` },
+        P5:{ self:`呜…万一打到别人他们会还手…还是…自己来吧…(颤抖)`,
+             shoot_lo:`(咬牙) 这次我真的要开枪了…对不起对不起…`, shoot_hi:`(闭眼乱打) 我不想看！呜啊啊——`,
+             beer:`吨吨吨…用啤酒退掉一发吧，这个我不要！`, smoke:`太可怕了…抽根烟冷静一下…`,
+             knife:`(哆嗦) 我…把枪管切短一点…？不对…`,
+             cuff_lo:`把他们锁住，就不会有人朝我开枪了吧？`, cuff_hi:`把最可怕的先锁起来！别看我！` },
+    };
+    return (T[aiId] && T[aiId][action]) || `执行动作: ${action}`;
+}
+
+function aiThinkLogic() {
+    const aiId = order[currentIdx];
+    const ai = players[aiId];
+    if (ai.lives<=0){ nextTurn(false); return; }
+
+    const state = liveObsKey(aiId);
+    const valid = liveLegal(aiId);
+    if (valid.length===0){ nextTurn(false); return; }
+
+    const base = qBest(state, valid);             // <- the LEARNED policy decides
+    const action = applyPersonality(aiId, base, valid);   // <- character flavor
+    showThoughtPopup(ai.name, thoughtFor(aiId, action), () => { executeAbstract(aiId, action); });
+}
+
+function executeAbstract(aiId, abs){
+    if (abs==='self'){ aimAtTarget('SELF', ()=>{ fireShot(aiId, aiId); }); return; }
+    if (abs==='shoot_lo' || abs==='shoot_hi'){
+        let ranked = rankEnemies(aiId);
+        if (aiId==='P3' && players.P1.lives>0){ const f=ranked.filter(id=>id!=='P1'); if (f.length>0) ranked=f; }
+        let target = abs==='shoot_lo' ? ranked[0] : ranked[ranked.length-1];
+        // PLAYER FOCUS: AIs (except 豆包/P3, your guardian) preferentially aim at you (P1).
+        // Raise/lower PLAYER_FOCUS (0=never, 1=always) to make them more/less aggressive toward you.
+        if (aiId!=='P3' && players.P1.lives>0 && ranked.includes('P1') && Math.random()<PLAYER_FOCUS){
+            target='P1';
+        }
+        aimAtTarget(target, ()=>{ fireShot(aiId, target); }); return;
+    }
+    if (abs==='beer'){ const i=players[aiId].items.findIndex(it=>it.includes('啤酒')); if(i>=0) players[aiId].items.splice(i,1); executeItemLogic(aiId,'🍺 啤酒',()=>{ setTimeout(aiThinkLogic,500); }); return; }
+    if (abs==='smoke'){ const i=players[aiId].items.findIndex(it=>it.includes('香烟')); if(i>=0) players[aiId].items.splice(i,1); executeItemLogic(aiId,'🚬 香烟',()=>{ setTimeout(aiThinkLogic,500); }); return; }
+    if (abs==='knife'){ const i=players[aiId].items.findIndex(it=>it.includes('小刀')); if(i>=0) players[aiId].items.splice(i,1); executeItemLogic(aiId,'🔪 小刀',()=>{ setTimeout(aiThinkLogic,500); }); return; }
+    if (abs==='cuff_lo' || abs==='cuff_hi'){
+        let ranked = rankEnemies(aiId).filter(id=>!cuffedStatus[id]);
+        if (ranked.length===0) return executeAbstract(aiId,'shoot_lo');
+        if (aiId==='P3' && players.P1.lives>0){ const f=ranked.filter(id=>id!=='P1'); if (f.length>0) ranked=f; }
+        const target = abs==='cuff_lo' ? ranked[0] : ranked[ranked.length-1];
+        const i=players[aiId].items.findIndex(it=>it.includes('手铐')); if(i>=0) players[aiId].items.splice(i,1);
+        executeHandcuffsAction(aiId, target, ()=>{ setTimeout(aiThinkLogic,500); }); return;
+    }
+}
+
+/* =======================================================================
+   BOOT
+   ======================================================================= */
+window.addEventListener('DOMContentLoaded', ()=>{
+    initTrainUI();
+    // Resume from a saved brain if one exists on this machine.
+    try{ const raw=localStorage.getItem(SAVE_KEY);
+         if (raw){ loadBrainData(JSON.parse(raw));
+                   feed(`<span class="ep">📂 已自动续上存档：${trained.toLocaleString()} 局。可继续训练或直接对战。</span>`); } }
+    catch(e){}
+    // game initializes only once user enters; but prime the board behind the overlay
+    reloadMagazine();
+    updateUI();
+    const reopen = document.getElementById('reopen-train');
+    if (reopen) reopen.onclick = ()=>{ document.getElementById('train-screen').style.display='flex'; refreshStats(); drawChart(); drawBrain(); };
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "恶魔轮盘 · AI Demon Roulette",
+  "short_name": "恶魔轮盘",
+  "description": "强化学习自我对弈：看 AI 从零进化成轮盘赌高手，可无限训练。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
